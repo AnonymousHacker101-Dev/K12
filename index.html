@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduPay Pro - School Payroll Generator</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React + ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- html2canvas for image export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    @media print {
+      body * { visibility: hidden; }
+      #salary-slip, #salary-slip * { visibility: visible; }
+      #salary-slip { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; background: white; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      nav, .no-print { display: none !important; }
+    }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Icons (unchanged)
+    const School = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m4 6 8-4 8 4"/><path d="m18 10 4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M14 22v-4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v4"/><path d="M18 5v17"/><path d="M6 5v17"/></svg>;
+    const RefreshCw = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>;
+    const Download = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>;
+    const Loader2 = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>;
+    const Upload = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>;
+    const ImageIcon = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>;
+    const Calculator = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>;
+    const Lock = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>;
+    const Unlock = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>;
+
+    // ────────────────────────────────────────────────
+    //                  SCHOOL TYPES & MOCK DATA
+    // ────────────────────────────────────────────────
+    const SCHOOL_TYPES = {
+      KINDERGARTEN: { label: 'Kindergarten', value: 'kindergarten' },
+      MIDDLE:       { label: 'Middle School', value: 'middle' },
+      HIGH:         { label: 'High School',   value: 'high' }
+    };
+
+    const MOCK_DATA = {
+      kindergarten: {
+        names: ["Sunshine Bilingual Kindergarten", "Little Angels Academy", "Creative Kids Preschool", "Montessori Early Learning Center"],
+        positions: ["Lead Teacher", "Assistant Teacher", "Early Childhood Educator", "Child Care Specialist", "Preschool Director"],
+        departments: ["Early Education", "Child Care", "Arts & Crafts", "Administration"],
+        salaryRange: [2800, 4500]
+      },
+      middle: {
+        names: ["Lincoln Middle School", "Central Junior High", "Westside Middle School", "Oak Valley Middle School"],
+        positions: ["Math Teacher", "Science Teacher", "English Teacher", "Guidance Counselor", "PE Instructor"],
+        departments: ["Mathematics", "Science Dept", "Humanities", "Student Services", "Athletics"],
+        salaryRange: [3500, 5200]
+      },
+      high: {
+        names: ["Roosevelt High School", "Tech Valley High", "Northside Senior High", "International Prep Academy"],
+        positions: ["Physics Teacher", "AP History Teacher", "Chemistry Teacher", "Varsity Coach", "Principal", "Literature Teacher"],
+        departments: ["Science Dept", "Social Studies", "Language Arts", "Administration", "Athletics"],
+        salaryRange: [4200, 6500]
+      }
+    };
+
+    const FIRST_NAMES = ["James", "Mary", "Robert", "Patricia", "John", "Jennifer", "Michael", "Linda", "David", "Elizabeth", "William", "Barbara", "Richard", "Susan", "Joseph", "Jessica", "Thomas", "Sarah", "Charles", "Karen"];
+    const LAST_NAMES  = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Taylor", "Thomas", "Moore", "Jackson", "Martin"];
+
+    const generateEmployeeId = () => `E${Math.floor(10000000 + Math.random() * 90000000)}`;
+
+    const generateDates = () => {
+      const today = new Date();
+      const checkDate = new Date(today);
+      checkDate.setDate(today.getDate() - Math.floor(Math.random() * 30) - 1);
+      
+      if (checkDate.getDay() === 0) checkDate.setDate(checkDate.getDate() - 2); 
+      else if (checkDate.getDay() === 6) checkDate.setDate(checkDate.getDate() - 1); 
+
+      const payPeriodEnd = new Date(checkDate);
+      payPeriodEnd.setDate(checkDate.getDate() - Math.floor(Math.random() * 4) - 1);
+
+      const isMonthly = Math.random() > 0.5;
+      const payPeriodStart = new Date(payPeriodEnd);
+      payPeriodStart.setDate(payPeriodEnd.getDate() - (isMonthly ? 29 : 13));
+
+      const fmt = (d) => d.toISOString().split('T')[0];
+
+      return { checkDate: fmt(checkDate), payPeriodEnd: fmt(payPeriodEnd), payPeriodStart: fmt(payPeriodStart) };
+    };
+
+    const getRandomItem = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    const INITIAL_DATA = {
+      schoolType: 'high',
+      universityName: "Roosevelt High School",
+      deptAddress: "4500 Independence Dr, Liberty City, FL 33129",
+      phone: "(305) 555-0199",
+      directorName: "J. Richardson",
+      payPeriodStart: "", 
+      payPeriodEnd: "",
+      checkDate: "",
+      employeeName: "Dr. James Smith",
+      employeeId: "E12345678",
+      department: "Science Dept",
+      position: "Physics Teacher",
+      
+      salary: 5200.00,
+      overtime: 0,
+      bonus: 0,
+      subsidies: 150.00, 
+      otherEarnings: 0, 
+      ytdSalary: 62400.00,
+      
+      taxRateFed: 18, 
+      taxRateState: 4, 
+      
+      manualFedTax: null,
+      manualStateTax: null,
+      manualRetirement: 250.00,
+      manualHealth: 120.00,
+    };
+
+    // ────────────────────────────────────────────────
+    //                     MAIN COMPONENT
+    // ────────────────────────────────────────────────
+    function PayrollGenerator() {
+      const [data, setData] = useState(INITIAL_DATA);
+      const [logoUrl, setLogoUrl] = useState("");
+      const [isExporting, setIsExporting] = useState(false);
+      const [locks, setLocks] = useState({ school: false, identity: false });
+      const salarySlipRef = useRef(null);
+
+      // Show credit popup only once
+      useEffect(() => {
+        const hasSeenCredit = localStorage.getItem("eduPayCreditSeen");
+        if (!hasSeenCredit) {
+          setTimeout(() => {
+            alert("EduPay Pro – School Payroll Slip Generator\n\nMade by Salar King\n\nEnjoy creating realistic-looking pay statements!");
+            localStorage.setItem("eduPayCreditSeen", "true");
+          }, 800);
+        }
+      }, []);
+
+      // Generate random data on first load
+      useEffect(() => {
+        generateRandomData('high', true);
+      }, []);
+
+      const [calculations, setCalculations] = useState({
+        grossPay: 0, ytdGrossPay: 0,
+        socialSecurity: 0, medicare: 0,
+        fedTax: 0, stateTax: 0,
+        totalDeductions: 0, netPay: 0,
+        ytdFedTax: 0, ytdStateTax: 0,
+        ytdSocialSecurity: 0, ytdMedicare: 0,
+        ytdRetire: 0, ytdHealth: 0, ytdTotalDeductions: 0
+      });
+
+      const generateRandomData = (type = data.schoolType, forceUpdate = false) => {
+        const config = MOCK_DATA[type];
+        const dates = generateDates();
+        const baseSalary = Math.floor(Math.random() * (config.salaryRange[1] - config.salaryRange[0]) + config.salaryRange[0]) + Math.random();
+        const ytdMultiplier = Math.floor(Math.random() * 3) + 10;
+        
+        const streetNum = Math.floor(Math.random() * 9000) + 1000;
+        const zipSuffix = Math.floor(Math.random() * 90) + 10;
+        const address = `\( {streetNum} Education Blvd, Miami, FL 331 \){zipSuffix}`;
+
+        let newData = { ...data };
+
+        if (!locks.school || forceUpdate) {
+          newData.universityName = getRandomItem(config.names);
+          newData.deptAddress = address;
+          newData.phone = `(305) \( {Math.floor(Math.random() * 800 + 200)}- \){Math.floor(Math.random() * 8999 + 1000)}`;
+          newData.directorName = `${getRandomItem(FIRST_NAMES)[0]}. ${getRandomItem(LAST_NAMES)}`;
+        }
+
+        if (!locks.identity || forceUpdate) {
+          newData.employeeName = `${getRandomItem(FIRST_NAMES)} ${getRandomItem(LAST_NAMES)}`;
+          newData.employeeId = generateEmployeeId();
+        }
+
+        newData.schoolType = type;
+        newData.department = getRandomItem(config.departments);
+        newData.position = getRandomItem(config.positions);
+        
+        newData = { ...newData, ...dates };
+        newData.salary = Number(baseSalary.toFixed(2));
+        newData.overtime = 0;
+        newData.bonus = 0;
+        newData.subsidies = Math.floor(Math.random() * 200) + 50; 
+        newData.otherEarnings = 0;
+        newData.ytdSalary = Number((baseSalary * ytdMultiplier).toFixed(2));
+        
+        newData.manualFedTax = null;
+        newData.manualStateTax = null;
+        
+        setData(newData);
+      };
+
+      const handleSchoolTypeChange = (e) => {
+        generateRandomData(e.target.value);
+      };
+
+      const toggleLock = (key) => {
+        setLocks(prev => ({ ...prev, [key]: !prev[key] }));
+      };
+
+      const handleLogoFileChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onloadend = () => setLogoUrl(reader.result);
+          reader.readAsDataURL(file);
+        }
+      };
+
+      const handleExportImage = async () => {
+        if (!salarySlipRef.current) return alert("Preview not ready yet.");
+        setIsExporting(true);
+        try {
+          const targetWidth = 1080;
+          const scale = targetWidth / salarySlipRef.current.offsetWidth;
+
+          const canvas = await html2canvas(salarySlipRef.current, {
+            scale,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff'
+          });
+
+          const imgData = canvas.toDataURL('image/png');
+          const link = document.createElement('a');
+          const randomSuffix = Math.floor(Math.random() * 900) + 100;
+          const cleanName = data.employeeName.replace(/[^a-zA-Z0-9]/g, '_');
+          link.download = `\( {cleanName}_ \){randomSuffix}.png`;
+          link.href = imgData;
+          link.click();
+        } catch (err) {
+          console.error(err);
+          alert("Export failed");
+        } finally {
+          setIsExporting(false);
+        }
+      };
+
+      // Real-time calculations (unchanged logic)
+      useEffect(() => {
+        const grossPay = Number(data.salary) + Number(data.overtime) + Number(data.bonus) + Number(data.subsidies) + Number(data.otherEarnings);
+        const ytdRatio = (data.salary > 0 && data.ytdSalary > 0) ? (data.ytdSalary / data.salary) : 10;
+        
+        const socialSecurity = Number((grossPay * 0.062).toFixed(2));
+        const medicare     = Number((grossPay * 0.0145).toFixed(2));
+        const fedTax       = data.manualFedTax !== null ? Number(data.manualFedTax) : Number((grossPay * (data.taxRateFed / 100)).toFixed(2));
+        const stateTax     = data.manualStateTax !== null ? Number(data.manualStateTax) : Number((grossPay * (data.taxRateState / 100)).toFixed(2));
+        const retirement   = Number(data.manualRetirement);
+        const health       = Number(data.manualHealth);
+
+        const totalDeductions = socialSecurity + medicare + fedTax + stateTax + retirement + health;
+        const netPay = grossPay - totalDeductions;
+
+        setCalculations({
+          grossPay, ytdGrossPay: grossPay * ytdRatio,
+          socialSecurity, medicare,
+          fedTax, stateTax,
+          totalDeductions, netPay,
+          ytdFedTax: fedTax * ytdRatio,
+          ytdStateTax: stateTax * ytdRatio,
+          ytdSocialSecurity: socialSecurity * ytdRatio,
+          ytdMedicare: medicare * ytdRatio,
+          ytdRetire: retirement * ytdRatio,
+          ytdHealth: health * ytdRatio,
+          ytdTotalDeductions: totalDeductions * ytdRatio
+        });
+      }, [data]);
+
+      const handleInputChange = (e) => {
+        const { name, value, type } = e.target;
+        setData(prev => ({
+          ...prev,
+          [name]: type === 'number' ? parseFloat(value) || 0 : value
+        }));
+      };
+
+      const formatMoney = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          <nav className="bg-slate-900 text-white p-4 shadow-md sticky top-0 z-50">
+            <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+              <div className="flex items-center gap-2">
+                <School size={24} className="text-yellow-400" />
+                <h1 className="text-xl font-bold">EduPay Pro</h1>
+              </div>
+              
+              <div className="flex flex-wrap items-center gap-4 bg-slate-800 p-2 rounded-lg border border-slate-700">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-slate-300">School Type:</span>
+                  <select 
+                    value={data.schoolType} 
+                    onChange={handleSchoolTypeChange}
+                    className="bg-slate-700 text-white border-none rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-yellow-400 outline-none cursor-pointer"
+                  >
+                    {Object.values(SCHOOL_TYPES).map(t => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+                
+                <button 
+                  onClick={() => generateRandomData(data.schoolType)}
+                  className="flex items-center gap-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded text-sm transition font-medium text-white"
+                >
+                  <RefreshCw size={14} /> Randomize
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                <button 
+                  onClick={handleExportImage} 
+                  disabled={isExporting}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-800 rounded transition shadow text-sm font-bold min-w-[140px] justify-center text-white"
+                >
+                  {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+                  {isExporting ? 'Processing...' : 'Export HD Image'}
+                </button>
+              </div>
+            </div>
+          </nav>
+
+          <div className="max-w-7xl mx-auto p-4 md:p-8 flex flex-col lg:flex-row gap-8 w-full">
+            
+            {/* Preview */}
+            <div className="w-full lg:w-2/3 flex justify-center">
+              <div 
+                ref={salarySlipRef}
+                id="salary-slip"
+                className="bg-white shadow-2xl w-[210mm] min-h-[297mm] p-[15mm] relative flex flex-col"
+                style={{ fontFamily: '"Times New Roman", Times, serif' }}
+              >
+                {/* Header */}
+                <div className="text-center mb-6 border-b-4 border-slate-900 pb-4 relative min-h-[100px] flex flex-col justify-center">
+                  {logoUrl && (
+                    <div className="absolute top-0 left-0 h-full w-28 flex items-center justify-center">
+                      <img src={logoUrl} alt="School Logo" className="max-w-full max-h-24 object-contain" />
+                    </div>
+                  )}
+
+                  <div className="px-4">
+                    <h1 className="text-3xl font-bold text-slate-900 mb-2 uppercase tracking-wide">{data.universityName}</h1>
+                    <div className="text-sm text-slate-600 flex flex-col items-center gap-1 font-sans">
+                      <p>Payroll Department | {data.deptAddress}</p>
+                      <p>Contact: {data.phone}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    <h2 className="text-xl font-bold uppercase tracking-widest text-slate-900">Salary Statement</h2>
+                    <p className="text-slate-600 font-sans text-sm mt-1">
+                      Pay Period: {formatDate(data.payPeriodStart)} — {formatDate(data.payPeriodEnd)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Employee Info */}
+                <div className="border-2 border-slate-900 p-3 mb-6 bg-slate-50">
+                  <h3 className="text-center font-bold font-sans text-slate-800 mb-2 border-b border-slate-300 pb-1 mx-10 text-sm">EMPLOYEE INFORMATION</h3>
+                  <div className="grid grid-cols-2 gap-y-2 text-sm px-4">
+                    <div className="flex"><span className="font-bold w-24">Name:</span> <span>{data.employeeName}</span></div>
+                    <div className="flex"><span className="font-bold w-24">Employee ID:</span> <span>{data.employeeId}</span></div>
+                    <div className="flex"><span className="font-bold w-24">Department:</span> <span>{data.department}</span></div>
+                    <div className="flex"><span className="font-bold w-24">Position:</span> <span>{data.position}</span></div>
+                    <div className="flex"><span className="font-bold w-24">Check Date:</span> <span>{formatDate(data.checkDate)}</span></div>
+                  </div>
+                </div>
+
+                {/* Earnings */}
+                <div className="mb-4">
+                  <div className="bg-emerald-800 text-white font-bold py-1 px-4 uppercase text-sm tracking-wider flex justify-between items-center">
+                    <span>Earnings</span>
+                    <span className="text-xs font-normal opacity-80">Rate: Monthly / Bi-weekly</span>
+                  </div>
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b-2 border-emerald-800 text-left font-sans text-xs bg-emerald-50">
+                        <th className="py-2 px-2 w-1/2">Description</th>
+                        <th className="py-2 px-2 text-right">Current</th>
+                        <th className="py-2 px-2 text-right">YTD</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-sans">
+                      <EarningsRow label="Regular Salary" amount={data.salary} ytd={data.ytdSalary} />
+                      <EarningsRow label="Overtime Pay" amount={data.overtime} ytd={data.overtime * (data.ytdSalary/data.salary || 1)} />
+                      <EarningsRow label="Bonus / Performance" amount={data.bonus} ytd={data.bonus * (data.ytdSalary/data.salary || 1)} />
+                      <EarningsRow label="Subsidies / Allowances" amount={data.subsidies} ytd={data.subsidies * (data.ytdSalary/data.salary || 1)} />
+                      {data.otherEarnings > 0 && <EarningsRow label="Other Earnings" amount={data.otherEarnings} ytd={data.otherEarnings * (data.ytdSalary/data.salary || 1)} />}
+                      <tr className="font-bold bg-emerald-50 border-t border-emerald-200">
+                        <td className="py-2 px-2 uppercase text-xs">Total Gross Pay</td>
+                        <td className="py-2 px-2 text-right">{formatMoney(calculations.grossPay)}</td>
+                        <td className="py-2 px-2 text-right text-gray-700">{formatMoney(calculations.ytdGrossPay)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Deductions */}
+                <div className="mb-6">
+                  <div className="bg-red-800 text-white font-bold py-1 px-4 uppercase text-sm tracking-wider">
+                    Deductions / Taxes
+                  </div>
+                  <table className="w-full text-sm border-collapse">
+                    <thead>
+                      <tr className="border-b-2 border-red-800 text-left font-sans text-xs bg-red-50">
+                        <th className="py-2 px-2 w-1/2">Description</th>
+                        <th className="py-2 px-2 text-right">Current Amount</th>
+                        <th className="py-2 px-2 text-right">YTD Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody className="font-sans text-slate-700">
+                      <DeductionRow label="Federal Income Tax" amount={calculations.fedTax} ytd={calculations.ytdFedTax} />
+                      <DeductionRow label="State Income Tax" amount={calculations.stateTax} ytd={calculations.ytdStateTax} />
+                      <DeductionRow label="Social Security (6.2%)" amount={calculations.socialSecurity} ytd={calculations.ytdSocialSecurity} />
+                      <DeductionRow label="Medicare (1.45%)" amount={calculations.medicare} ytd={calculations.ytdMedicare} />
+                      <DeductionRow label="Retirement (401k)" amount={data.manualRetirement} ytd={calculations.ytdRetire} />
+                      <DeductionRow label="Health Insurance" amount={data.manualHealth} ytd={calculations.ytdHealth} />
+                      <tr className="font-bold bg-red-50 border-t border-red-200 text-red-900">
+                        <td className="py-2 px-2 uppercase text-xs">Total Deductions</td>
+                        <td className="py-2 px-2 text-right">{formatMoney(calculations.totalDeductions)}</td>
+                        <td className="py-2 px-2 text-right opacity-80">{formatMoney(calculations.ytdTotalDeductions)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Net Pay */}
+                <div className="bg-slate-900 text-white p-5 flex flex-col items-center justify-center rounded-sm border-t-4 border-slate-500 mb-4">
+                  <h3 className="text-lg font-sans uppercase tracking-widest text-slate-400 mb-1">Net Pay</h3>
+                  <div className="text-xs text-slate-400 mb-3 font-mono bg-slate-800 px-3 py-1 rounded">
+                    Gross Pay ({formatMoney(calculations.grossPay)}) – Deductions ({formatMoney(calculations.totalDeductions)}) = Net Pay
+                  </div>
+                  <div className="text-4xl font-bold tracking-tight mb-2">
+                    {formatMoney(calculations.netPay)}
+                  </div>
+                  <p className="text-xs text-slate-400 font-sans">
+                    Deposited to Account ending in ****{Math.floor(Math.random() * 8999 + 1000)}
+                  </p>
+                </div>
+
+                {/* Signature */}
+                <div className="mt-auto mb-8 pt-8 px-12 flex justify-end">
+                  <div className="text-center w-64">
+                    <div className="h-12 flex items-end justify-center pb-1" style={{fontFamily: 'cursive', fontSize: '1.5rem', color: '#1e293b'}}>
+                      <span className="opacity-80">{data.directorName}</span>
+                    </div>
+                    <div className="border-b-2 border-slate-900 w-full mb-2"></div>
+                    <p className="font-bold text-slate-900 uppercase text-xs tracking-wider">Principal / Finance Director</p>
+                    <p className="text-[10px] text-slate-500">Authorized Signature</p>
+                  </div>
+                </div>
+
+                {/* Footer note */}
+                <div className="text-center absolute bottom-[10mm] left-0 w-full">
+                  <p className="text-[10px] text-slate-400 font-sans mx-auto w-3/4 border-t border-slate-200 pt-2">
+                    This statement is for informational purposes only. Contact Payroll at {data.phone} for questions.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="w-full lg:w-1/3 space-y-6">
+              {/* Logo */}
+              <div className="bg-white p-6 rounded-lg shadow-lg">
+                <div className="flex items-center gap-2 mb-4 border-b pb-2">
+                  <ImageIcon className="text-purple-600" />
+                  <h2 className="text-lg font-bold text-gray-700">School Logo</h2>
+                </div>
+                <p className="text-xs text-gray-400 mb-3">Upload local image</p>
+                <div className="border-2 border-dashed border-gray-300 rounded p-4 text-center hover:bg-gray-50 transition cursor-pointer relative">
+                  <input type="file" accept="image/*" onChange={handleLogoFileChange} className="absolute inset-0 opacity-0 cursor-pointer" />
+                  <div className="flex flex-col items-center gap-1 text-gray-500"><Upload size={20} /><span className="text-xs">Click to upload logo</span></div>
+                </div>
+                {logoUrl && (
+                  <div className="mt-3 flex items-center gap-2 p-2 bg-gray-50 rounded border">
+                    <span className="text-xs text-green-600">Logo loaded</span>
+                    <button onClick={() => setLogoUrl("")} className="ml-auto text-xs text-red-500 hover:underline">Remove</button>
+                  </div>
+                )}
+              </div>
+
+              {/* Editor */}
+              <div className="bg-white p-6 rounded-lg shadow-lg h-fit overflow-y-auto max-h-[calc(100vh-300px)]">
+                <div className="flex items-center gap-2 mb-6 border-b pb-4">
+                  <Calculator className="text-blue-600" />
+                  <h2 className="text-lg font-bold text-gray-700">Edit Details</h2>
+                </div>
+
+                <form className="space-y-6">
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">School Info</h3>
+                      <button type="button" onClick={() => toggleLock('school')} className={`flex items-center gap-1 text-xs px-2 py-1 rounded transition ${locks.school ? 'bg-amber-100 text-amber-700 font-bold' : 'text-gray-400 hover:bg-gray-100'}`}>
+                        {locks.school ? <Lock size={12} /> : <Unlock size={12} />}
+                        {locks.school ? 'Locked' : 'Unlocked'}
+                      </button>
+                    </div>
+                    <div className={`grid grid-cols-1 gap-3 transition-opacity ${locks.school ? 'opacity-60 pointer-events-none' : ''}`}>
+                      <InputGroup label="School Name" name="universityName" value={data.universityName} onChange={handleInputChange} />
+                      <InputGroup label="Address" name="deptAddress" value={data.deptAddress} onChange={handleInputChange} />
+                      <div className="grid grid-cols-2 gap-3">
+                        <InputGroup label="Phone" name="phone" value={data.phone} onChange={handleInputChange} />
+                        <InputGroup label="Director Name" name="directorName" value={data.directorName} onChange={handleInputChange} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Employee Info</h3>
+                      <button type="button" onClick={() => toggleLock('identity')} className={`flex items-center gap-1 text-xs px-2 py-1 rounded transition ${locks.identity ? 'bg-amber-100 text-amber-700 font-bold' : 'text-gray-400 hover:bg-gray-100'}`}>
+                        {locks.identity ? <Lock size={12} /> : <Unlock size={12} />}
+                        {locks.identity ? 'Locked' : 'Unlocked'}
+                      </button>
+                    </div>
+                    <div className={`grid grid-cols-2 gap-3 ${locks.identity ? 'opacity-60 pointer-events-none' : ''}`}>
+                      <div className="col-span-2 grid grid-cols-2 gap-3">
+                        <InputGroup label="Full Name" name="employeeName" value={data.employeeName} onChange={handleInputChange} />
+                        <InputGroup label="Employee ID" name="employeeId" value={data.employeeId} onChange={handleInputChange} />
+                      </div>
+                      <InputGroup label="Department" name="department" value={data.department} onChange={handleInputChange} />
+                      <InputGroup label="Position" name="position" value={data.position} onChange={handleInputChange} />
+                      <InputGroup label="Period Start" type="date" name="payPeriodStart" value={data.payPeriodStart} onChange={handleInputChange} />
+                      <InputGroup label="Period End" type="date" name="payPeriodEnd" value={data.payPeriodEnd} onChange={handleInputChange} />
+                      <div className="col-span-2">
+                        <InputGroup label="Check Date" type="date" name="checkDate" value={data.checkDate} onChange={handleInputChange} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Earnings</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <InputGroup label="Base Salary" type="number" name="salary" value={data.salary} onChange={handleInputChange} />
+                      <InputGroup label="YTD Salary" type="number" name="ytdSalary" value={data.ytdSalary} onChange={handleInputChange} />
+                      <InputGroup label="Overtime" type="number" name="overtime" value={data.overtime} onChange={handleInputChange} />
+                      <InputGroup label="Bonus" type="number" name="bonus" value={data.bonus} onChange={handleInputChange} />
+                      <InputGroup label="Subsidies" type="number" name="subsidies" value={data.subsidies} onChange={handleInputChange} />
+                      <InputGroup label="Other Earnings" type="number" name="otherEarnings" value={data.otherEarnings} onChange={handleInputChange} />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Deductions</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      <InputGroup label="Federal Tax (auto)" type="number" name="manualFedTax" value={data.manualFedTax || ''} onChange={handleInputChange} placeholder="Auto" />
+                      <InputGroup label="State Tax (auto)" type="number" name="manualStateTax" value={data.manualStateTax || ''} onChange={handleInputChange} placeholder="Auto" />
+                      <InputGroup label="Retirement (401k)" type="number" name="manualRetirement" value={data.manualRetirement} onChange={handleInputChange} />
+                      <InputGroup label="Health Insurance" type="number" name="manualHealth" value={data.manualHealth} onChange={handleInputChange} />
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ────────────────────────────────────────────────
+    //                   HELPER COMPONENTS
+    // ────────────────────────────────────────────────
+    function InputGroup({ label, name, value, onChange, type = "text", placeholder }) {
+      return (
+        <div className="flex flex-col">
+          <label className="text-xs font-semibold text-gray-500 mb-1">{label}</label>
+          <input
+            type={type}
+            name={name}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            className="border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition w-full"
+          />
+        </div>
+      );
+    }
+
+    function EarningsRow({ label, amount, ytd }) {
+      const format = (amt) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amt || 0);
+      return (
+        <tr className="border-b border-gray-100 hover:bg-gray-50">
+          <td className="py-2 px-2">{label}</td>
+          <td className="py-2 px-2 text-right font-medium">{format(amount)}</td>
+          <td className="py-2 px-2 text-right text-gray-500">{format(ytd)}</td>
+        </tr>
+      );
+    }
+
+    function DeductionRow({ label, amount, ytd }) {
+      const format = (amt) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amt || 0);
+      return (
+        <tr className="border-b border-gray-100 hover:bg-gray-50">
+          <td className="py-2 px-2">{label}</td>
+          <td className="py-2 px-2 text-right font-medium text-red-600">
+            {amount > 0 ? `-${format(amount)}` : '$0.00'}
+          </td>
+          <td className="py-2 px-2 text-right text-gray-400">
+            {ytd > 0 ? format(ytd) : '$0.00'}
+          </td>
+        </tr>
+      );
+    }
+    
+    function formatDate(dateStr) {
+      if (!dateStr) return '';
+      const [year, month, day] = dateStr.split('-');
+      return `\( {month}/ \){day}/${year}`;
+    }
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<PayrollGenerator />);
+  </script>
+</body>
+  </html>
